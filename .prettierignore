@@ -1,0 +1,5 @@
+**/*.webmanifest
+
+# Yarn
+.pnp.*
+.yarn/*

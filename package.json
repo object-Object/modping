@@ -1,0 +1,26 @@
+{
+  "name": "modping",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@trivago/prettier-plugin-sort-imports": "5.2.2",
+    "@types/aws-lambda": "^8.10.162",
+    "@types/node": "^25.9.3",
+    "eslint": "^10.5.0",
+    "prettier": "^3.6.2",
+    "prettier-plugin-packagejson": "3.0.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.0"
+  },
+  "dependenciesMeta": {
+    "@trivago/prettier-plugin-sort-imports@5.2.2": {
+      "unplugged": true
+    },
+    "prettier-plugin-packagejson@3.0.2": {
+      "unplugged": true
+    }
+  },
+  "packageManager": "yarn@4.16.0"
+}
