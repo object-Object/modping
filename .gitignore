@@ -15,3 +15,10 @@ node_modules
 
 #!.yarn/cache
 .pnp.*
+
+# CDK
+*.js
+!eslint.config.js
+!jest.config.js
+.cdk.staging
+cdk.out
