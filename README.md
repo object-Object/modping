@@ -18,11 +18,12 @@ BOT_ID="..."
 BOT_PUBLIC_KEY="..."
 BOT_TOKEN="..."
 
-# Webhook URL to send messages to
-WEBHOOK_URL="..."
-
+# Server ID to allow the command to be used in
+GUILD_ID="..."
 # Role ID to ping in messages
 MOD_ROLE_ID="..."
+# Webhook URL to send messages to
+WEBHOOK_URL="..."
 ```
 
 Sync guild/global slash commands:
@@ -32,10 +33,11 @@ yarn sync guild --guildId ...
 yarn sync all
 ```
 
-Deploy the CDK stack:
+Deploy the CDK stack for dev or prod:
 
 ```sh
-yarn deploy
+yarn deploy-dev
+yarn deploy-prod
 ```
 
 Paste the value of the `FunctionUrl` output into the Interactions Endpoint URL field in the developer portal.

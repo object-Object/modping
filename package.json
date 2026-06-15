@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "cdk deploy",
+    "deploy-dev": "cdk deploy dev",
+    "deploy-prod": "cdk deploy prod",
     "sync": "tsx src/scripts/sync.ts",
     "synth": "cdk synth"
   },

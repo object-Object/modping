@@ -1,4 +1,4 @@
-.env
+.env*
 
 # Yarn
 .yarn/*
