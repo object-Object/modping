@@ -81,7 +81,7 @@ async function handleCommand(
   const message =
     interaction.data.resolved.messages[interaction.data.target_id];
 
-  const response = await fetch(`${WEBHOOK_URL}?wait=true`, {
+  const response = await fetch(WEBHOOK_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
