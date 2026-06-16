@@ -13,6 +13,8 @@ import { verifyKey } from "discord-interactions";
 
 const { BOT_PUBLIC_KEY, GUILD_ID, MOD_ROLE_ID, WEBHOOK_URL } = process.env;
 
+console.log("Config:", { BOT_PUBLIC_KEY, GUILD_ID, MOD_ROLE_ID, WEBHOOK_URL });
+
 export const handler: LambdaFunctionURLHandler = async (event) => {
   const {
     headers: {
