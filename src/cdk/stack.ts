@@ -18,10 +18,11 @@ export class ModPingStack extends Stack {
       runtime: Runtime.NODEJS_24_X,
       environment: {
         BOT_PUBLIC_KEY: process.env.BOT_PUBLIC_KEY,
-        MOD_ROLE_ID: process.env.MOD_ROLE_ID,
+        BOT_TOKEN: process.env.BOT_TOKEN,
+        CHANNEL_ID: process.env.CHANNEL_ID,
         GUILD_ID: process.env.GUILD_ID,
-        WEBHOOK_URL: process.env.WEBHOOK_URL,
-      },
+        MOD_ROLE_ID: process.env.MOD_ROLE_ID,
+      } satisfies LambdaEnv,
       bundling: {
         minify: true,
       },

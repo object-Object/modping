@@ -1,3 +1,4 @@
+import { REST } from "@discordjs/rest";
 import type { LambdaFunctionURLHandler } from "aws-lambda";
 import {
   type APIApplicationCommandInteraction,
@@ -9,17 +10,26 @@ import {
   InteractionResponseType,
   InteractionType,
   MessageFlags,
+  MessageReferenceType,
   type ModalSubmitComponent,
-  type RESTPostAPIWebhookWithTokenJSONBody,
-  RouteBases,
+  type RESTPatchAPIWebhookWithTokenMessageJSONBody,
+  type RESTPostAPIChannelMessageJSONBody,
   Routes,
   TextInputStyle,
 } from "discord-api-types/v10";
 import { verifyKey } from "discord-interactions";
 
-const { BOT_PUBLIC_KEY, GUILD_ID, MOD_ROLE_ID, WEBHOOK_URL } = process.env;
+const {
+  BOT_PUBLIC_KEY,
+  BOT_TOKEN,
+  CHANNEL_ID,
+  GUILD_ID,
+  MOD_ROLE_ID,
+}: LambdaEnv = process.env;
 
-console.log("Config:", { BOT_PUBLIC_KEY, GUILD_ID, MOD_ROLE_ID, WEBHOOK_URL });
+console.log("Config:", { BOT_PUBLIC_KEY, CHANNEL_ID, GUILD_ID, MOD_ROLE_ID });
+
+const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
 
 export const handler: LambdaFunctionURLHandler = async (event) => {
   const {
@@ -138,6 +148,7 @@ async function handleModalSubmit(
     interaction.data.custom_id,
   );
 
+  const { guild_id: guildId } = interaction;
   const channelId = interaction.channel!.id;
   const reportingUserId = interaction.member!.user.id;
 
@@ -168,58 +179,101 @@ async function handleModalSubmit(
 
   // Sending the webhook message can take a while, so do it in the background
   // and respond to the interaction immediately to avoid timing out
-  await fetchJSONOrThrow<APIInteractionResponse>({
-    url: `${RouteBases.api}/${Routes.interactionCallback(interaction.id, interaction.token)}`,
-    method: "POST",
-    body: {
-      type: InteractionResponseType.DeferredChannelMessageWithSource,
-      data: {
-        flags: MessageFlags.Ephemeral | MessageFlags.Loading,
-      },
-    },
-  });
-
-  await fetchJSONOrThrow<RESTPostAPIWebhookWithTokenJSONBody>({
-    url: WEBHOOK_URL,
-    method: "POST",
-    body: {
-      content: urgent ? `<@&${MOD_ROLE_ID}>` : undefined,
-      embeds: [
-        {
-          fields: [
-            {
-              name: "Message",
-              value: `https://discord.com/channels/${interaction.guild_id}/${channelId}/${messageId}`,
-            },
-            {
-              name: "Channel",
-              value: `<#${channelId}>`,
-            },
-            {
-              name: "Author",
-              value: `<@${authorId}>`,
-            },
-            {
-              name: "Reporting User",
-              value: `<@${reportingUserId}>`,
-            },
-            comments && {
-              name: "Comments",
-              value: comments,
-            },
-          ].filter((value) => !!value),
+  await rest.post(
+    Routes.interactionCallback(interaction.id, interaction.token),
+    {
+      body: {
+        type: InteractionResponseType.DeferredChannelMessageWithSource,
+        data: {
+          flags: MessageFlags.Ephemeral | MessageFlags.Loading,
         },
-      ],
+      } satisfies APIInteractionResponse,
     },
-  });
+  );
 
-  await fetchJSONOrThrow<RESTPostAPIWebhookWithTokenJSONBody>({
-    url: `${RouteBases.api}/${Routes.webhookMessage(interaction.application_id, interaction.token, "@original")}`,
-    method: "PATCH",
-    body: {
-      content: "Message successfully reported.",
-    },
-  });
+  try {
+    // Embed with details
+    await rest.post(Routes.channelMessages(CHANNEL_ID), {
+      body: {
+        allowed_mentions: {
+          roles: [MOD_ROLE_ID],
+        },
+        content: urgent ? `<@&${MOD_ROLE_ID}>` : undefined,
+        embeds: [
+          {
+            fields: [
+              {
+                name: "Message",
+                value: `https://discord.com/channels/${guildId}/${channelId}/${messageId}`,
+              },
+              {
+                name: "Channel",
+                value: `<#${channelId}>`,
+              },
+              {
+                name: "Author",
+                value: `<@${authorId}>`,
+              },
+              {
+                name: "Reporting User",
+                value: `<@${reportingUserId}>`,
+              },
+              comments && {
+                name: "Comments",
+                value: comments,
+              },
+            ].filter((value) => !!value),
+          },
+        ],
+      } satisfies RESTPostAPIChannelMessageJSONBody,
+    });
+
+    // Forwarded message snapshot
+    // If this fails but the embed succeeds, still tell the user it succeeded
+    try {
+      await rest.post(Routes.channelMessages(CHANNEL_ID), {
+        body: {
+          message_reference: {
+            type: MessageReferenceType.Forward,
+            message_id: messageId,
+            channel_id: channelId,
+            guild_id: guildId,
+          },
+        } satisfies RESTPostAPIChannelMessageJSONBody,
+      });
+    } catch (err: unknown) {
+      console.error("Failed to forward reported message", err);
+    }
+
+    // Update message for reporting user
+    await rest.patch(
+      Routes.webhookMessage(
+        interaction.application_id,
+        interaction.token,
+        "@original",
+      ),
+      {
+        body: {
+          content: "Message successfully reported.",
+        } satisfies RESTPatchAPIWebhookWithTokenMessageJSONBody,
+      },
+    );
+  } catch (err) {
+    console.error("Failed to report message", err);
+
+    await rest.patch(
+      Routes.webhookMessage(
+        interaction.application_id,
+        interaction.token,
+        "@original",
+      ),
+      {
+        body: {
+          content: "⚠️ Failed to report message. Please try again.",
+        } satisfies RESTPatchAPIWebhookWithTokenMessageJSONBody,
+      },
+    );
+  }
 
   return null;
 }
@@ -243,35 +297,6 @@ function deserializeModalCustomId(value: string): ModalCustomId {
   }
   const [messageId, authorId] = parts as [string, string];
   return { messageId, authorId };
-}
-
-interface FetchJSONOptions<T> extends Omit<RequestInit, "headers" | "body"> {
-  url: string;
-  body: T;
-}
-
-async function fetchJSONOrThrow<T = never>(
-  options: NoInfer<FetchJSONOptions<T>>,
-) {
-  const response = await fetchJSON<T>(options);
-  if (!response.ok) {
-    console.error(response);
-    throw new Error("POST request failed");
-  }
-}
-
-function fetchJSON<T = never>({
-  url,
-  body,
-  ...rest
-}: NoInfer<FetchJSONOptions<T>>) {
-  return fetch(url, {
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    ...rest,
-  });
 }
 
 const COMMENTS_CUSTOM_ID = "comments";
