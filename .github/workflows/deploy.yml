@@ -46,4 +46,4 @@ jobs:
           END_OF_FILE
 
       - name: Deploy
-        run: cdk deploy --ci --no-lookups --require-approval=never prod
+        run: yarn deploy-prod --ci --no-lookups --require-approval=never
