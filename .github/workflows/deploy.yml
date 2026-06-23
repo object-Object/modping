@@ -2,6 +2,11 @@ name: Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      sync:
+        description: Sync slash commands
+        type: boolean
+        default: true
 
 jobs:
   deploy-aws-cdk:
@@ -47,3 +52,7 @@ jobs:
 
       - name: Deploy
         run: yarn deploy-prod --ci --no-lookups --require-approval=never
+
+      - name: Sync slash commands
+        if: inputs.sync
+        run: yarn sync all
