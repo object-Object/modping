@@ -13,16 +13,24 @@ export class ModPingStack extends Stack {
       stackName: `${id}-ModPingStack`,
     });
 
+    const fnEnvironment = {
+      BOT_PUBLIC_KEY: process.env.BOT_PUBLIC_KEY,
+      BOT_TOKEN: process.env.BOT_TOKEN,
+      CHANNEL_ID: process.env.CHANNEL_ID,
+      GUILD_ID: process.env.GUILD_ID,
+      MOD_ROLE_ID: process.env.MOD_ROLE_ID,
+    } satisfies LambdaEnv;
+
+    for (const [key, value] of Object.entries(fnEnvironment)) {
+      if (!value) {
+        throw new Error(`Environment variable not defined: ${key}`);
+      }
+    }
+
     const fn = new NodejsFunction(this, "Function", {
       entry: resolve(import.meta.dirname, "../lambda/index.ts"),
       runtime: Runtime.NODEJS_24_X,
-      environment: {
-        BOT_PUBLIC_KEY: process.env.BOT_PUBLIC_KEY,
-        BOT_TOKEN: process.env.BOT_TOKEN,
-        CHANNEL_ID: process.env.CHANNEL_ID,
-        GUILD_ID: process.env.GUILD_ID,
-        MOD_ROLE_ID: process.env.MOD_ROLE_ID,
-      } satisfies LambdaEnv,
+      environment: fnEnvironment,
       bundling: {
         minify: true,
       },
