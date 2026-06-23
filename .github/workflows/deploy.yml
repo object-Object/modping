@@ -1,0 +1,49 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-aws-cdk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: aws-cdk
+    concurrency:
+      group: deploy-aws-cdk
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: corepack enable
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Check Yarn constraints
+        run: yarn constraints
+
+      - uses: object-Object/ci/setup@v0
+        with:
+          role-to-assume: repo
+
+      - name: Create .env file
+        run: |
+          echo <<END_OF_FILE > .env
+          BOT_ID="${{ vars.BOT_ID }}"
+          BOT_PUBLIC_KEY="${{ vars.BOT_PUBLIC_KEY }}"
+          BOT_TOKEN="${{ secrets.BOT_TOKEN }}"
+          CHANNEL_ID="${{ vars.CHANNEL_ID }}"
+          GUILD_ID="${{ vars.GUILD_ID }}"
+          MOD_ROLE_ID="${{ vars.MOD_ROLE_ID }}"
+          END_OF_FILE
+
+      - name: Deploy
+        run: cdk deploy --ci --no-lookups --require-approval=never prod
