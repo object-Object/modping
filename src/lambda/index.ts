@@ -72,26 +72,29 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
 async function handleInteraction(
   interaction: APIInteraction,
 ): Promise<APIInteractionResponse | null> {
-  if (interaction.guild_id !== GUILD_ID) {
-    throw new Error(
-      `Received interaction in unsupported guild: ${interaction.guild_id}`,
-    );
-  }
-
   switch (interaction.type) {
     case InteractionType.Ping:
       return { type: InteractionResponseType.Pong };
 
     case InteractionType.ApplicationCommand:
-      return handleCommand(interaction);
+      return handleCommand(checkGuild(interaction));
 
     case InteractionType.ModalSubmit:
-      return await handleModalSubmit(interaction);
+      return await handleModalSubmit(checkGuild(interaction));
 
     case InteractionType.MessageComponent:
     case InteractionType.ApplicationCommandAutocomplete:
       throw new Error(`Unhandled interaction type: ${interaction.type}`);
   }
+}
+
+function checkGuild<T extends APIInteraction>(interaction: T): T {
+  if (interaction.guild_id !== GUILD_ID) {
+    throw new Error(
+      `Received interaction in unsupported guild: ${interaction.guild_id}`,
+    );
+  }
+  return interaction;
 }
 
 function handleCommand(
